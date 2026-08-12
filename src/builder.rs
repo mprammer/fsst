@@ -516,6 +516,7 @@ const GENERATIONS: [usize; 5] = [8usize, 38, 68, 98, 128];
 const GENERATIONS: [usize; 3] = [8usize, 38, 128];
 
 pub(crate) const FSST_SAMPLETARGET: usize = 1 << 14;
+pub(crate) const FSST12_SAMPLETARGET: usize = 1 << 20;
 const FSST_SAMPLELINE: usize = 512;
 
 /// Create a sample from a set of strings in the input.
@@ -523,14 +524,24 @@ const FSST_SAMPLELINE: usize = 512;
 /// The sample is picked based on criteria from the C++ implementation, and it
 /// is a vector of subranges of the input strings `str_in`.
 pub(crate) fn make_sample<'a>(str_in: &[&'a [u8]], tot_size: usize) -> Vec<&'a [u8]> {
+    make_sample_with_limit(str_in, tot_size, FSST_SAMPLETARGET)
+}
+
+/// As [`make_sample`], but with an explicit sample-size budget. FSST12 needs a larger
+/// sample than FSST8: it has 16x the code space to fill, and a 16 KB sample cannot
+/// support learning thousands of distinct symbols.
+pub(crate) fn make_sample_with_limit<'a>(
+    str_in: &[&'a [u8]],
+    tot_size: usize,
+    sample_lim: usize,
+) -> Vec<&'a [u8]> {
     let mut sample: Vec<&[u8]> = Vec::new();
 
-    if tot_size < FSST_SAMPLETARGET {
+    if tot_size < sample_lim {
         return str_in.to_vec();
     }
 
     let mut sample_rnd = fsst_hash(4637947);
-    let sample_lim = FSST_SAMPLETARGET;
 
     let mut sample_size = 0;
 

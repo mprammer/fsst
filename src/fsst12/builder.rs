@@ -6,7 +6,7 @@
 
 use crate::{
     Symbol,
-    builder::{FSST_SAMPLETARGET, fsst_hash, make_sample},
+    builder::{FSST12_SAMPLETARGET, fsst_hash, make_sample_with_limit},
     compare_masked,
 };
 use rustc_hash::{FxBuildHasher, FxHashMap};
@@ -464,8 +464,13 @@ impl Compressor12 {
         let mut pqueue: BinaryHeap<Candidate12> = BinaryHeap::with_capacity(1 << 16);
 
         let tot_size: usize = values.iter().map(|s| s.len()).sum();
-        let sampled = tot_size >= FSST_SAMPLETARGET;
-        let sample = make_sample(values, tot_size);
+        // Diagnostic override so the training-budget sweep can be run without a rebuild.
+        let sample_target: usize = std::env::var("FSST12_SAMPLE_TARGET")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(FSST12_SAMPLETARGET);
+        let sampled = tot_size >= sample_target;
+        let sample = make_sample_with_limit(values, tot_size, sample_target);
         for sample_frac in GENERATIONS12 {
             for (i, line) in sample.iter().enumerate() {
                 if sample_frac < 128 && ((fsst_hash(i as u64) & 127) as usize) > sample_frac {
